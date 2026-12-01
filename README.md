@@ -67,7 +67,7 @@ Phase 4: Evidence-Graded Acceptance (PASS | PARTIAL | FAIL | FALSIFIED) & Clean 
 
 Repository: `https://github.com/Rockywei1/grill-to-proof`
 
-Each one-command installer clones (or fast-forward updates) the skill into `~/.agents/skills/grill-to-proof` and links it across **Claude Code**, **OpenAI Codex CLI**, **Google Gemini CLI**, **Google Antigravity / Antigravity CLI**, **Cursor CLI**, and **OpenCode CLI**.
+Each one-command installer clones (or fast-forward updates) the skill into `~/.agents/skills/grill-to-proof` and installs it across **Claude Code**, **OpenAI Codex CLI**, **Google Gemini CLI**, **Google Antigravity (IDE / App / CLI)**, **Cursor CLI**, and **OpenCode CLI** (symlinks on macOS/Linux; mirrored directories via `robocopy` on Windows).
 
 ### macOS & Linux
 
@@ -139,15 +139,17 @@ foreach ($dst in $targets) {
         New-Item -ItemType Directory -Path $parent -Force | Out-Null
     }
     $item = Get-Item -LiteralPath $dst -Force -ErrorAction SilentlyContinue
-    if ($null -ne $item) {
-        if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
-            [IO.Directory]::Delete($dst)
-        } else {
-            Remove-Item -LiteralPath $dst -Recurse -Force
-        }
+    if ($null -ne $item -and ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        [IO.Directory]::Delete($dst)
     }
-    New-Item -ItemType Junction -Path $dst -Target $src | Out-Null
-    Write-Host "[OK] $dst -> $src"
+    if (-not (Test-Path -LiteralPath $dst)) {
+        New-Item -ItemType Directory -Path $dst -Force | Out-Null
+    }
+    & robocopy $src $dst /MIR /XD .git /NFL /NDL /NJH /NJS /NC /NS | Out-Null
+    if ($LASTEXITCODE -ge 8) {
+        throw "robocopy failed for $dst with exit code $LASTEXITCODE"
+    }
+    Write-Host "[OK] $dst <= $src"
 }
 ```
 
